@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Firebase client config: shared with teammates directly, not committed
+app/google-services.json

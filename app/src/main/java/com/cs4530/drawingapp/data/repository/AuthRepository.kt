@@ -1,0 +1,37 @@
+package com.cs4530.drawingapp.data.repository
+
+import com.cs4530.drawingapp.model.CloudUser
+import com.cs4530.drawingapp.model.normalizeEmail
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
+
+/** Email + password sign-in through Firebase Authentication. */
+class AuthRepository(private val auth: FirebaseAuth) {
+
+    /** Emits the current user immediately, then again on every sign-in or sign-out. */
+    val currentUser: Flow<CloudUser?> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.toCloudUser()) }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }
+
+    fun currentUserNow(): CloudUser? = auth.currentUser?.toCloudUser()
+
+    suspend fun signIn(email: String, password: String): CloudUser? =
+        auth.signInWithEmailAndPassword(email.trim(), password).await().user?.toCloudUser()
+
+    suspend fun signUp(email: String, password: String): CloudUser? =
+        auth.createUserWithEmailAndPassword(email.trim(), password).await().user?.toCloudUser()
+
+    fun signOut() = auth.signOut()
+
+    /** A short-lived token proving who the user is, sent to the image server on writes. */
+    suspend fun idToken(): String =
+        auth.currentUser?.getIdToken(false)?.await()?.token ?: throw IllegalStateException("Sign in first.")
+
+    private fun FirebaseUser.toCloudUser() = CloudUser(uid = uid, email = normalizeEmail(email.orEmpty()))
+}

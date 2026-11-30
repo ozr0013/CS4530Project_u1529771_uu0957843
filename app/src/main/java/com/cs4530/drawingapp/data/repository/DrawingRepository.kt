@@ -2,6 +2,7 @@ package com.cs4530.drawingapp.data.repository
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Base64
 import com.cs4530.drawingapp.BuildConfig
 import com.cs4530.drawingapp.data.local.DrawingDao
@@ -25,6 +26,9 @@ class DrawingRepository private constructor(
 
     val allDrawings: Flow<List<DrawingEntity>> = dao.getAllDrawings()
 
+    /** The drawings [ownerUid] made on this device (null = made without an account). */
+    fun drawingsFor(ownerUid: String?): Flow<List<DrawingEntity>> = dao.getDrawingsFor(ownerUid)
+
     suspend fun getDrawingById(id: Long): DrawingEntity? = withContext(Dispatchers.IO) {
         dao.getDrawingById(id)
     }
@@ -33,26 +37,37 @@ class DrawingRepository private constructor(
         id: Long = 0,
         title: String,
         strokes: List<PenStroke>,
-        previewBitmap: Bitmap? = null
+        previewBitmap: Bitmap? = null,
+        backgroundImage: Bitmap? = null,
+        ownerUid: String? = null
     ): Long = withContext(Dispatchers.IO) {
-        val fileName = if (id > 0) {
-            val existing = dao.getDrawingById(id)
-            existing?.imageFileName ?: "drawing_${System.currentTimeMillis()}.png"
-        } else {
-            "drawing_${System.currentTimeMillis()}.png"
-        }
+        val existing = if (id > 0) dao.getDrawingById(id) else null
+        val fileName = existing?.imageFileName ?: "drawing_${System.currentTimeMillis()}.png"
 
         if (previewBitmap != null) {
             saveBitmapToStorage(fileName, previewBitmap)
         }
+        // The background (an imported or cloud image) is kept beside the preview so it reloads too.
+        if (backgroundImage != null) {
+            saveBitmapToStorage(backgroundFileName(fileName), backgroundImage)
+        } else {
+            deleteFileFromStorage(backgroundFileName(fileName))
+        }
 
         val strokesJson = StrokeConverter.toJson(strokes)
+        val now = System.currentTimeMillis()
         val entity = DrawingEntity(
             id = id,
             title = title,
-            updatedAt = System.currentTimeMillis(),
+            // REPLACE rewrites the whole row, so carry over what this save doesn't change.
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now,
             imageFileName = fileName,
-            strokesJson = strokesJson
+            strokesJson = strokesJson,
+            cloudDocId = existing?.cloudDocId,
+            cloudOwnerId = existing?.cloudOwnerId,
+            // A drawing keeps the account that created it.
+            ownerUid = if (existing != null) existing.ownerUid else ownerUid
         )
 
         dao.insertDrawing(entity)
@@ -62,8 +77,18 @@ class DrawingRepository private constructor(
         val drawing = dao.getDrawingById(id)
         if (drawing != null) {
             deleteFileFromStorage(drawing.imageFileName)
+            deleteFileFromStorage(backgroundFileName(drawing.imageFileName))
             dao.deleteDrawingById(id)
         }
+    }
+
+    suspend fun setCloudLink(id: Long, cloudDocId: String?, cloudOwnerId: String?) = withContext(Dispatchers.IO) {
+        dao.setCloudLink(id, cloudDocId, cloudOwnerId)
+    }
+
+    /** Called when a backup is deleted from the cloud, so local copies stop showing as backed up. */
+    suspend fun clearCloudLink(cloudDocId: String) = withContext(Dispatchers.IO) {
+        dao.clearCloudLink(cloudDocId)
     }
 
     private fun saveBitmapToStorage(fileName: String, bitmap: Bitmap) {
@@ -79,6 +104,13 @@ class DrawingRepository private constructor(
             file.delete()
         }
     }
+
+    suspend fun loadBackground(entity: DrawingEntity): Bitmap? = withContext(Dispatchers.IO) {
+        val file = File(appContext.filesDir, backgroundFileName(entity.imageFileName))
+        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+    }
+
+    private fun backgroundFileName(fileName: String) = fileName.removeSuffix(".png") + "_bg.png"
 
     fun getDrawingFile(fileName: String): File {
         return File(appContext.filesDir, fileName)

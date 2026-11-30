@@ -5,10 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -25,7 +21,10 @@ import com.cs4530.drawingapp.model.PenSettings
 import com.cs4530.drawingapp.model.PenShape
 import com.cs4530.drawingapp.model.PenStroke
 import com.cs4530.drawingapp.model.VisionApiException
+import com.cs4530.drawingapp.util.DrawingRenderer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,8 +42,19 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
         DrawingRepository.getInstance(application)
     }
 
+    /** The signed-in account (null = none); the gallery only lists that account's drawings. */
+    private val ownerUid = MutableStateFlow<String?>(null)
+
+    fun setOwner(uid: String?) {
+        if (ownerUid.value == uid) return
+        ownerUid.value = uid
+        // Don't leave the previous account's drawing open in the canvas.
+        newDrawing()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val allDrawings: StateFlow<List<DrawingEntity>> by lazy {
-        repository.allDrawings.stateIn(
+        ownerUid.flatMapLatest { repository.drawingsFor(it) }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
@@ -75,9 +85,14 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
                 _currentDrawingId.value = entity.id
                 _currentTitle.value = entity.title
                 val loadedStrokes = StrokeConverter.fromJson(entity.strokesJson)
+                val background = repository.loadBackground(entity)
                 _state.update {
-                    it.copy(strokes = loadedStrokes, currentStroke = null, redoStack = emptyList())
-                        .withoutAnalysis()
+                    it.copy(
+                        strokes = loadedStrokes,
+                        currentStroke = null,
+                        redoStack = emptyList(),
+                        backgroundImage = background
+                    ).withoutAnalysis()
                 }
             } else {
                 newDrawing()
@@ -89,26 +104,49 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
         _currentDrawingId.value = null
         _currentTitle.value = "Untitled Drawing"
         _state.update {
-            it.copy(strokes = emptyList(), currentStroke = null, redoStack = emptyList())
+            it.copy(strokes = emptyList(), currentStroke = null, redoStack = emptyList(), backgroundImage = null)
                 .withoutAnalysis()
         }
     }
 
-    fun saveCurrentDrawing(previewBitmap: Bitmap? = null, onSaved: () -> Unit = {}) {
+    /** Starts a new drawing on top of an image, e.g. one imported from the cloud gallery. */
+    fun newDrawingFromImage(image: Bitmap, title: String) {
+        newDrawing()
+        _currentTitle.value = title
+        _state.update { it.copy(backgroundImage = image) }
+    }
+
+    /** Saves locally (strokes, background and a PNG preview), then reports the drawing's id. */
+    fun saveCurrentDrawing(previewBitmap: Bitmap? = null, onSaved: (Long) -> Unit = {}) {
         val title = _currentTitle.value.ifBlank { "Untitled Drawing" }
         val id = _currentDrawingId.value ?: 0L
         val strokes = _state.value.strokes
+        val background = _state.value.backgroundImage
+        val preview = previewBitmap ?: renderCurrentDrawing()
 
         viewModelScope.launch {
             val newId = repository.saveDrawing(
                 id = id,
                 title = title,
                 strokes = strokes,
-                previewBitmap = previewBitmap
+                previewBitmap = preview,
+                backgroundImage = background,
+                ownerUid = ownerUid.value
             )
             _currentDrawingId.value = newId
-            onSaved()
+            onSaved(newId)
         }
+    }
+
+    /** The canvas as an image, at the size it has on screen. */
+    fun renderCurrentDrawing(): Bitmap {
+        val s = _state.value
+        return DrawingRenderer.render(
+            s.strokes,
+            s.backgroundImage,
+            canvasWidth.takeIf { it > 0 } ?: 1024,
+            canvasHeight.takeIf { it > 0 } ?: 1024
+        )
     }
 
     fun deleteDrawing(id: Long) {
@@ -191,7 +229,10 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
                 repository.saveDrawing(
                     id = id ?: 0L,
                     title = title,
-                    strokes = _state.value.strokes
+                    strokes = _state.value.strokes,
+                    previewBitmap = renderCurrentDrawing(),
+                    backgroundImage = _state.value.backgroundImage,
+                    ownerUid = ownerUid.value
                 )
             }
 
@@ -234,10 +275,7 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
     fun analyzeCurrentDrawing() {
         if (_state.value.isAnalyzing) return
         val bitmap = try {
-            generateDrawingBitmap(
-                canvasWidth.takeIf { it > 0 } ?: 1024,
-                canvasHeight.takeIf { it > 0 } ?: 1024
-            )
+            renderCurrentDrawing()
         } catch (e: Exception) {
             _state.update { it.copy(analysisError = "Could not capture the drawing.") }
             return
@@ -264,48 +302,6 @@ class DrawingViewModel(application: Application = Application()) : AndroidViewMo
 
     private var canvasWidth = 0
     private var canvasHeight = 0
-
-    private fun generateDrawingBitmap(width: Int, height: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(android.graphics.Color.WHITE)
-
-        val currentState = _state.value
-        currentState.backgroundImage?.let { bg ->
-            canvas.drawBitmap(bg, null, Rect(0, 0, width, height), null)
-        }
-
-        val paint = Paint().apply {
-            isAntiAlias = true
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            style = Paint.Style.STROKE
-        }
-
-        currentState.strokes.forEach { stroke ->
-            val color = stroke.pen.color
-            paint.color = android.graphics.Color.argb(
-                (color.alpha * 255).toInt(),
-                (color.red * 255).toInt(),
-                (color.green * 255).toInt(),
-                (color.blue * 255).toInt()
-            )
-            paint.strokeWidth = stroke.pen.size
-            if (stroke.points.size == 1) {
-                canvas.drawCircle(stroke.points[0].x, stroke.points[0].y, stroke.pen.size / 2f, paint.apply { style = Paint.Style.FILL })
-                paint.style = Paint.Style.STROKE
-            } else if (stroke.points.size > 1) {
-                val path = Path().apply {
-                    moveTo(stroke.points[0].x, stroke.points[0].y)
-                    for (i in 1 until stroke.points.size) {
-                        lineTo(stroke.points[i].x, stroke.points[i].y)
-                    }
-                }
-                canvas.drawPath(path, paint)
-            }
-        }
-        return bitmap
-    }
 }
 
 private fun DrawingUiState.withoutAnalysis() = copy(

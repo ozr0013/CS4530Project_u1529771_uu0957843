@@ -10,10 +10,26 @@ val visionApiKey: String = localProperties.getProperty("VISION_API_KEY")
     ?: (project.findProperty("VISION_API_KEY") as String?)
     ?: ""
 
+// Phase 4 images go to the class Ktor server in server/ (free) instead of Firebase Storage (paid).
+// 10.0.2.2 is the host computer as seen from the Android emulator. For a real phone, set
+// IMAGE_SERVER_URL=http://<your computer's LAN IP>:8080 in local.properties.
+val imageServerUrl: String = localProperties.getProperty("IMAGE_SERVER_URL")
+    ?: (project.findProperty("IMAGE_SERVER_URL") as String?)
+    ?: "http://10.0.2.2:8080"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Firebase config (google-services.json) is git-ignored like the Vision key, so each
+// teammate drops their own copy into app/. Without it the app still builds, and the
+// cloud features show a "Firebase is not configured" message instead of crashing.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("app/google-services.json not found: building without Firebase. See README > Phase 4.")
 }
 
 android {
@@ -31,6 +47,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "VISION_API_KEY", "\"$visionApiKey\"")
+        buildConfigField("String", "IMAGE_SERVER_URL", "\"$imageServerUrl\"")
     }
 
     buildTypes {
@@ -72,6 +89,12 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -21,11 +21,19 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +43,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cs4530.drawingapp.data.local.DrawingEntity
 import com.cs4530.drawingapp.data.repository.DrawingRepository
+import com.cs4530.drawingapp.viewmodel.CloudUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,17 +69,70 @@ fun MainGalleryScreen(
     repository: DrawingRepository,
     onOpenDrawing: (Long) -> Unit,
     onNewDrawing: () -> Unit,
-    onDeleteDrawing: (Long) -> Unit
+    onDeleteDrawing: (Long) -> Unit,
+    cloudState: CloudUiState,
+    onOpenCloud: () -> Unit,
+    onBackupDrawing: (Long) -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit
 ) {
+    val user = cloudState.user
+    var menuOpen by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("My Drawings", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("My Drawings", fontWeight = FontWeight.Bold)
+                            Text(
+                                user?.email ?: "Not signed in",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    actions = {
+                        if (user != null) {
+                            IconButton(onClick = onOpenCloud) {
+                                Icon(Icons.Default.Cloud, contentDescription = "Cloud Gallery")
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Default.AccountCircle, contentDescription = "Account")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                if (user != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(user.email) },
+                                        onClick = {},
+                                        enabled = false
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Sign out") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                                        onClick = { menuOpen = false; onSignOut() }
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text("Sign in") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null) },
+                                        onClick = { menuOpen = false; onSignIn() }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+                CloudOperationBar(cloudState)
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -122,8 +187,11 @@ fun MainGalleryScreen(
                         DrawingCard(
                             drawing = drawing,
                             repository = repository,
+                            backedUp = user != null && drawing.cloudDocId != null && drawing.cloudOwnerId == user.uid,
+                            canBackUp = user != null,
                             onClick = { onOpenDrawing(drawing.id) },
-                            onDelete = { onDeleteDrawing(drawing.id) }
+                            onDelete = { onDeleteDrawing(drawing.id) },
+                            onBackup = { onBackupDrawing(drawing.id) }
                         )
                     }
                 }
@@ -136,10 +204,14 @@ fun MainGalleryScreen(
 private fun DrawingCard(
     drawing: DrawingEntity,
     repository: DrawingRepository,
+    backedUp: Boolean,
+    canBackUp: Boolean,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onBackup: () -> Unit
 ) {
-    val bitmap = remember(drawing.imageFileName) {
+    // Keyed on updatedAt too: a re-save rewrites the same file.
+    val bitmap = remember(drawing.imageFileName, drawing.updatedAt) {
         val file = repository.getDrawingFile(drawing.imageFileName)
         if (file.exists()) {
             BitmapFactory.decodeFile(file.absolutePath)
@@ -189,6 +261,23 @@ private fun DrawingCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    if (backedUp) {
+                        Icon(
+                            Icons.Default.CloudDone,
+                            contentDescription = "Backed up to cloud",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else if (canBackUp) {
+                        IconButton(onClick = onBackup, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Default.CloudUpload,
+                                contentDescription = "Back up to cloud",
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,

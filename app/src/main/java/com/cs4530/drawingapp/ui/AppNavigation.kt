@@ -1,5 +1,6 @@
 package com.cs4530.drawingapp.ui
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,14 +11,33 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.cs4530.drawingapp.viewmodel.AuthViewModel
+import com.cs4530.drawingapp.viewmodel.CloudViewModel
 import com.cs4530.drawingapp.viewmodel.DrawingViewModel
 
 @Composable
-fun AppNavigation(viewModel: DrawingViewModel) {
+fun AppNavigation(
+    viewModel: DrawingViewModel,
+    authViewModel: AuthViewModel,
+    cloudViewModel: CloudViewModel
+) {
     val navController = rememberNavController()
     val state by viewModel.state.collectAsState()
     val title by viewModel.currentTitle.collectAsState()
     val allDrawings by viewModel.allDrawings.collectAsState()
+    val authState by authViewModel.state.collectAsState()
+    val cloudState by cloudViewModel.state.collectAsState()
+    val appContext = LocalContext.current.applicationContext
+
+    // Local drawings are per account: switch the gallery whenever someone signs in or out.
+    LaunchedEffect(authState.user?.uid) {
+        viewModel.setOwner(authState.user?.uid)
+    }
+
+    // Upload / share / download results, shown as toasts on whatever screen is open.
+    LaunchedEffect(Unit) {
+        cloudViewModel.messages.collect { Toast.makeText(appContext, it, Toast.LENGTH_SHORT).show() }
+    }
 
     NavHost(
         navController = navController,
@@ -25,10 +45,29 @@ fun AppNavigation(viewModel: DrawingViewModel) {
     ) {
         composable("splash") {
             SplashScreen(onFinished = {
-                navController.navigate("gallery") {
+                val next = if (authViewModel.state.value.user != null) "gallery" else "auth"
+                navController.navigate(next) {
                     popUpTo("splash") { inclusive = true }
                 }
             })
+        }
+
+        composable("auth") {
+            val goToGallery = {
+                navController.navigate("gallery") {
+                    popUpTo("auth") { inclusive = true }
+                }
+            }
+            LaunchedEffect(authState.user) {
+                if (authState.user != null) goToGallery()
+            }
+            AuthScreen(
+                state = authState,
+                onSignIn = authViewModel::signIn,
+                onSignUp = authViewModel::signUp,
+                onClearError = authViewModel::clearError,
+                onContinueOffline = goToGallery
+            )
         }
 
         composable("gallery") {
@@ -45,6 +84,16 @@ fun AppNavigation(viewModel: DrawingViewModel) {
                 },
                 onDeleteDrawing = { id ->
                     viewModel.deleteDrawing(id)
+                },
+                cloudState = cloudState,
+                onOpenCloud = { navController.navigate("cloud") },
+                onBackupDrawing = cloudViewModel::backupLocalDrawing,
+                onSignIn = { navController.navigate("auth") },
+                onSignOut = {
+                    authViewModel.signOut()
+                    navController.navigate("auth") {
+                        popUpTo("gallery") { inclusive = true }
+                    }
                 }
             )
         }
@@ -75,7 +124,13 @@ fun AppNavigation(viewModel: DrawingViewModel) {
                 onRedo = viewModel::redo,
                 onClear = viewModel::clear,
                 onSave = {
-                    viewModel.saveCurrentDrawing(previewBitmap = null) {
+                    viewModel.saveCurrentDrawing { id ->
+                        // Signed in: every save is also backed up to the cloud (progress shows in the gallery).
+                        if (cloudViewModel.state.value.user != null) {
+                            cloudViewModel.backupLocalDrawing(id)
+                        } else {
+                            Toast.makeText(appContext, "Saved on this device", Toast.LENGTH_SHORT).show()
+                        }
                         navController.popBackStack()
                     }
                 },
@@ -99,6 +154,24 @@ fun AppNavigation(viewModel: DrawingViewModel) {
                 onBack = {
                     navController.popBackStack()
                 }
+            )
+        }
+
+        composable("cloud") {
+            CloudGalleryScreen(
+                state = cloudState,
+                onBack = { navController.popBackStack() },
+                onOpenImage = { imageTitle, storagePath ->
+                    cloudViewModel.importToCanvas(imageTitle, storagePath) { bitmap, t ->
+                        viewModel.newDrawingFromImage(bitmap, t)
+                        navController.navigate("canvas/-1")
+                    }
+                },
+                onShare = cloudViewModel::share,
+                onUnshare = cloudViewModel::unshare,
+                onDelete = cloudViewModel::deleteCloudDrawing,
+                onRetry = cloudViewModel::retryLoad,
+                imageUrlFor = cloudViewModel::imageUrl
             )
         }
 

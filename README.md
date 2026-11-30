@@ -255,9 +255,90 @@ By the end of Phase 1, we expect to have:
 
 ---
 
+# Phase 4: Cloud Services (Firebase)
+
+Everything is free, with no credit card: **Firebase Authentication** for accounts and **Cloud Firestore** for drawing metadata and shares (both on the free Spark plan), and the **class Ktor server** (from Canvas, extended in `server/`) for the image files, as the instructor offered in place of paid Firebase Storage.
+
+Users sign in with email + password, every save is backed up to the cloud, drawings can be shared with other users by email, and a Cloud Gallery shows **My Cloud**, **Shared by Me** and **Shared with Me**. Any cloud image can be opened in the canvas for viewing or further editing.
+
+## Firebase setup (each teammate, once)
+
+`app/google-services.json` is git-ignored, like the Vision API key in `local.properties`. Without it the app still builds and runs offline, and the sign-in screen says Firebase isn't configured.
+
+1. In the [Firebase console](https://console.firebase.google.com/), open the team project (or create it once and add teammates under *Project settings → Users and permissions*).
+2. Add an Android app with package name `com.cs4530.drawingapp`, download `google-services.json`, and put it in `app/`.
+3. *Authentication → Sign-in method*: enable **Email/Password**.
+4. *Firestore Database*: create a database, then paste `firebase/firestore.rules` into the **Rules** tab and publish.
+5. Do **not** enable Firebase Storage or upgrade to Blaze. Images go to the Ktor server instead.
+
+## Running the image server
+
+```
+cd server
+./gradlew run
+```
+
+It listens on port 8080 (`Responding at http://0.0.0.0:8080`). Leave it running while you use the app. Images are saved in `server/uploads/images/` (git-ignored). The emulator reaches it at `http://10.0.2.2:8080`; for a real phone, put `IMAGE_SERVER_URL=http://<your computer's LAN IP>:8080` in `local.properties` and add that IP to `app/src/main/res/xml/network_security_config.xml`.
+
+The server is the class Ktor server from Canvas with one addition, `server/src/main/kotlin/ImagesRouting.kt`:
+
+| Route | Who | What |
+| --- | --- | --- |
+| `PUT /images/{uid}/{id}.png` | the signed-in owner | stores the PNG (max 10 MB) |
+| `GET /images/{uid}/{id}.png` | anyone with the link | returns the PNG |
+| `DELETE /images/{uid}/{id}.png` | the signed-in owner | deletes it |
+
+Writes need `Authorization: Bearer <Firebase ID token>`. The server verifies the token against Google's public keys (issuer and audience = the Firebase project id, set in `application.yaml`) and only allows writes when the token's uid matches `{uid}`. It needs no service account or secret. `ImagesRoutingTest` covers uploads, ownership checks, and path validation.
+
+No composite indexes are needed: every query filters on one field (or equality on two), and lists are sorted on the device.
+
+## Data model
+
+| Where | Path / collection | Fields |
+| --- | --- | --- |
+| Ktor server | `images/{uid}/{drawingDocId}.png` | the PNG |
+| Firestore | `user_drawings/{drawingDocId}` | `userId`, `ownerEmail`, `title`, `imageUrl`, `storagePath`, `timestamp`, `imageVersion`, `sharedWith[]` |
+| Firestore | `shared_drawings/{drawingDocId}_{receiverEmail}` | `drawingDocId`, `title`, `imageUrl`, `storagePath`, `senderId`, `senderEmail`, `receiverEmail`, `timestamp`, `imageVersion` |
+
+Emails are stored lowercased. The security rules let a user read and change only their own `user_drawings`; a share can be created, updated or deleted only by its sender (for a drawing they own) and read by its sender or recipient. The image server only accepts writes under the uid in the caller's Firebase ID token.
+
+## Architecture (MVVM)
+
+| Layer | Class | Responsibility |
+| --- | --- | --- |
+| Repository | `AuthRepository` | Firebase Auth sign up / sign in / sign out; current user as a `Flow` |
+| Repository | `CloudRepository` | Image uploads/downloads with progress; Firestore writes (batched); live lists as `Flow`s from snapshot listeners |
+| Remote | `ImageServerClient` | OkHttp client for the Ktor server's `/images` routes, with upload progress |
+| Repository | `DrawingRepository` | Room + local files; now also saves a PNG preview and the background image, and remembers each drawing's cloud backup (Room v2 migration) |
+| ViewModel | `AuthViewModel` | Sign-in form state, validation, error messages |
+| ViewModel | `CloudViewModel` | The three lists, offline state, upload/share/unshare/delete/import, progress, toasts |
+| UI | `AuthScreen`, `CloudGalleryScreen`, `MainGalleryScreen` | Compose screens |
+
+All Firebase calls are `suspend` functions or `Flow`s (`kotlinx-coroutines-play-services`); nothing blocks the main thread.
+
+## How it behaves
+
+* **Auth**: launch goes to sign in / sign up unless already signed in. The signed-in email is shown in the gallery top bar and account menu; sign out is in that menu. "Continue without an account" keeps local-only use.
+* **Backup and sync**: saving a drawing while signed in uploads it automatically (progress bar + toast). Local cards show a cloud-done icon once backed up, or an upload button for older drawings. Signing in on another device lists the same drawings under **My Cloud**.
+* **Sharing**: share button on a **My Cloud** card, enter the recipient's email. The recipient sees it under **Shared with Me** in real time. Unshare from **Shared by Me** or from the share dialog; it disappears from the recipient's list. Re-saving a shared drawing updates the image the recipient sees.
+* **Feedback and errors**: progress bar with percentage for uploads; toasts for results; offline banner when only cached data is available; a clear message if the image server isn't running; and queued Firestore writes say they'll sync later.
+
+## Manual test checklist
+
+Start the image server first (`cd server`, `./gradlew run`). Use two emulators with two accounts, A and B.
+
+1. Sign up as A, draw, save: toast says it was backed up; it appears under Cloud Gallery → My Cloud.
+2. Sign in as A on the second device: the drawing appears under My Cloud; tap it to open it in the canvas.
+3. As A, share it with B's email: it shows a "Shared" badge; Shared by Me lists it.
+4. As B: Shared with Me lists it with A's email; open it in the canvas and draw on it.
+5. As A, unshare: it disappears from B's Shared with Me.
+6. Turn on airplane mode and try a backup: you get a "no internet" toast, not a hang or crash.
+
+---
+
 ## Repository Information
 
 **Course:** CS 4530
 **Project:** Drawing App
-**Phase:** Phase 1
+**Phase:** Phase 4
 **Institution:** University of Utah
