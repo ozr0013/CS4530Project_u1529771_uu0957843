@@ -1,0 +1,18 @@
+ktor:
+  deployment:
+    host: 0.0.0.0
+    port: 8080
+  application:
+    modules:
+      - com.example.HttpKt.configureHttp
+      - com.example.SerializationKt.configureSerialization
+      - com.example.StatusPagesKt.configureStatusPages
+      - com.example.ExposedKt.configureExposed
+      - com.example.RoutingKt.configureRouting
+      - com.example.FactsRoutingKt.configureFacts
+      - com.example.ImagesRoutingKt.configureImages
+
+# Phase 4: drawing images for the Android app. Uploads are checked against Firebase Auth.
+images:
+  directory: uploads/images
+  firebaseProjectId: cs4530-drawingapp-2bb0d

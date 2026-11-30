@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+.DS_Store
+# Local H2 database files and uploaded drawings
+*.mv.db
+*.trace.db
+uploads/
