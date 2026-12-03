@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.cs4530.drawingapp.data.repository.AuthRepository
 import com.cs4530.drawingapp.data.repository.FirebaseServices
 import com.cs4530.drawingapp.model.CloudUser
+import com.cs4530.drawingapp.model.isValidEmail
 import com.cs4530.drawingapp.model.validateCredentials
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,8 @@ data class AuthUiState(
     val user: CloudUser? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** Non-error feedback, e.g. that a password reset email was sent. */
+    val info: String? = null,
     val firebaseConfigured: Boolean = true
 )
 
@@ -48,10 +51,24 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         repository?.signOut()
-        _state.update { it.copy(user = null, error = null) }
+        _state.update { it.copy(user = null, error = null, info = null) }
     }
 
-    fun clearError() = _state.update { it.copy(error = null) }
+    fun clearError() = _state.update { it.copy(error = null, info = null) }
+
+    fun sendPasswordReset(email: String) {
+        val repo = repository ?: return
+        if (!isValidEmail(email)) {
+            _state.update { it.copy(error = "Enter your email above, then tap Forgot password.", info = null) }
+            return
+        }
+        launchAuth {
+            repo.sendPasswordReset(email)
+            // Firebase reports success even for unknown emails, so the message doesn't promise an account exists.
+            _state.update { it.copy(info = "If an account exists for ${email.trim()}, a reset link is on its way.") }
+            null
+        }
+    }
 
     private fun submit(
         email: String,
@@ -79,7 +96,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun launchAuth(action: suspend () -> CloudUser?) {
         if (_state.value.isLoading) return
-        _state.update { it.copy(isLoading = true, error = null) }
+        _state.update { it.copy(isLoading = true, error = null, info = null) }
         viewModelScope.launch {
             try {
                 val user = action()

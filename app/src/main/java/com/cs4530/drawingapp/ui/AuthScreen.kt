@@ -54,6 +54,7 @@ fun AuthScreen(
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, confirm: String) -> Unit,
     onGoogleSignIn: () -> Unit,
+    onForgotPassword: (email: String) -> Unit,
     onClearError: () -> Unit,
     onContinueOffline: () -> Unit
 ) {
@@ -160,10 +161,28 @@ fun AuthScreen(
                     )
                 }
 
+                if (!isSignUp) {
+                    TextButton(
+                        onClick = { onForgotPassword(email) },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Forgot password?")
+                    }
+                }
+
                 state.error?.let {
                     Text(
                         it,
                         color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                state.info?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.fillMaxWidth()
                     )

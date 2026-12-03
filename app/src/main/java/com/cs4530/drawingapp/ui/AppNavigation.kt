@@ -71,6 +71,7 @@ fun AppNavigation(
                 onGoogleSignIn = {
                     authViewModel.signInWithGoogle { GoogleCredentials.requestIdToken(context) }
                 },
+                onForgotPassword = authViewModel::sendPasswordReset,
                 onClearError = authViewModel::clearError,
                 onContinueOffline = goToGallery
             )

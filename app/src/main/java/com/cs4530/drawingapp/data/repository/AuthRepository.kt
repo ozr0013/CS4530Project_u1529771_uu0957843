@@ -32,9 +32,13 @@ class AuthRepository(private val auth: FirebaseAuth) {
     suspend fun signInWithGoogle(googleIdToken: String): CloudUser? =
         auth.signInWithCredential(GoogleAuthProvider.getCredential(googleIdToken, null)).await().user?.toCloudUser()
 
+    suspend fun sendPasswordReset(email: String) {
+        auth.sendPasswordResetEmail(email.trim()).await()
+    }
+
     fun signOut() = auth.signOut()
 
-    /** A short-lived token proving who the user is, sent to the image server on writes. */
+    /** A short-lived token proving who the user is, sent to the image server. */
     suspend fun idToken(): String =
         auth.currentUser?.getIdToken(false)?.await()?.token ?: throw IllegalStateException("Sign in first.")
 
