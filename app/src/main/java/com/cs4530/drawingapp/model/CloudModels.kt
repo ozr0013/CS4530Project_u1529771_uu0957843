@@ -72,9 +72,14 @@ data class SharedDrawing(
     val senderEmail: String,
     val receiverEmail: String,
     val timestamp: Long,
-    val imageVersion: Long
+    val imageVersion: Long,
+    /** The sender's Google display name; null for email + password senders. */
+    val senderName: String? = null
 ) {
-    fun toMap(): Map<String, Any> = mapOf(
+    /** What to call the sender in the UI: their name if known, else their email. */
+    val senderLabel: String get() = senderName?.takeIf { it.isNotBlank() } ?: senderEmail
+
+    fun toMap(): Map<String, Any> = listOfNotNull(
         FIELD_DRAWING_DOC_ID to drawingDocId,
         CloudDrawing.FIELD_TITLE to title,
         CloudDrawing.FIELD_IMAGE_URL to imageUrl,
@@ -83,13 +88,15 @@ data class SharedDrawing(
         FIELD_SENDER_EMAIL to senderEmail,
         FIELD_RECEIVER_EMAIL to receiverEmail,
         CloudDrawing.FIELD_TIMESTAMP to timestamp,
-        CloudDrawing.FIELD_IMAGE_VERSION to imageVersion
-    )
+        CloudDrawing.FIELD_IMAGE_VERSION to imageVersion,
+        senderName?.let { FIELD_SENDER_NAME to it }
+    ).toMap()
 
     companion object {
         const val FIELD_DRAWING_DOC_ID = "drawingDocId"
         const val FIELD_SENDER_ID = "senderId"
         const val FIELD_SENDER_EMAIL = "senderEmail"
+        const val FIELD_SENDER_NAME = "senderName"
         const val FIELD_RECEIVER_EMAIL = "receiverEmail"
 
         fun fromMap(id: String, data: Map<String, Any?>?): SharedDrawing? {
@@ -108,7 +115,8 @@ data class SharedDrawing(
                 senderEmail = data[FIELD_SENDER_EMAIL] as? String ?: "",
                 receiverEmail = receiver,
                 timestamp = timestamp,
-                imageVersion = (data[CloudDrawing.FIELD_IMAGE_VERSION] as? Number)?.toLong() ?: timestamp
+                imageVersion = (data[CloudDrawing.FIELD_IMAGE_VERSION] as? Number)?.toLong() ?: timestamp,
+                senderName = data[FIELD_SENDER_NAME] as? String
             )
         }
 

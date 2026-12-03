@@ -110,6 +110,7 @@ class CloudRepository(
             storagePath = drawing.storagePath,
             senderId = user.uid,
             senderEmail = user.email,
+            senderName = user.displayName,
             receiverEmail = email,
             timestamp = System.currentTimeMillis(),
             imageVersion = drawing.imageVersion

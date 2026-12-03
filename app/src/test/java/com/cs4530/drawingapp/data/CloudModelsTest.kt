@@ -154,4 +154,28 @@ class CloudModelsTest {
         assertFalse(matchesSearch("moon", "Sunset", "omar@example.com"))
     }
 
+    @Test
+    fun sharedDrawingKeepsSenderNameAndFallsBackToEmail() {
+        val share = SharedDrawing(
+            id = SharedDrawing.documentId("doc1", "friend@example.com"),
+            drawingDocId = "doc1",
+            title = "Sunset",
+            imageUrl = "https://example.com/img.png",
+            storagePath = "images/uid-1/doc1.png",
+            senderId = "uid-1",
+            senderEmail = "owner@example.com",
+            receiverEmail = "friend@example.com",
+            timestamp = 1L,
+            imageVersion = 1L,
+            senderName = "Ada Lovelace"
+        )
+        assertEquals(share, SharedDrawing.fromMap(share.id, share.toMap()))
+        assertEquals("Ada Lovelace", share.senderLabel)
+
+        // Email + password senders (and shares made before names were stored) have no name.
+        val noName = share.copy(senderName = null)
+        assertFalse(noName.toMap().containsKey(SharedDrawing.FIELD_SENDER_NAME))
+        assertEquals("owner@example.com", noName.senderLabel)
+        assertEquals("owner@example.com", share.copy(senderName = " ").senderLabel)
+    }
 }

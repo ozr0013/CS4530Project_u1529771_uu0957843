@@ -219,7 +219,7 @@ fun CloudGalleryScreen(
                     ) { share ->
                         CloudImageCard(
                             title = share.title,
-                            subtitle = "From ${share.senderEmail}",
+                            subtitle = "From ${share.senderLabel}",
                             imageUrl = imageUrlFor(share.storagePath),
                             cacheKey = "${share.storagePath}@${share.imageVersion}",
                             badge = "Shared with you",
