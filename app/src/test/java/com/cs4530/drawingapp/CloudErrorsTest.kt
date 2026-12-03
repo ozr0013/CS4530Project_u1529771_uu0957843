@@ -1,5 +1,8 @@
 package com.cs4530.drawingapp
 
+import androidx.credentials.exceptions.GetCredentialUnknownException
+import androidx.credentials.exceptions.NoCredentialException
+import com.cs4530.drawingapp.data.remote.GoogleCredentials
 import com.cs4530.drawingapp.data.repository.OfflineWriteQueuedException
 import com.cs4530.drawingapp.viewmodel.authErrorMessage
 import com.cs4530.drawingapp.viewmodel.cloudErrorMessage
@@ -30,5 +33,12 @@ class CloudErrorsTest {
         assertEquals("boom", cloudErrorMessage(IllegalStateException("boom")))
         assertEquals("Something went wrong. Try again.", cloudErrorMessage(IllegalStateException()))
         assertEquals("Sign-in failed.", authErrorMessage(IllegalStateException()))
+    }
+
+    @Test
+    fun googleSignInFailuresGetSpecificMessages() {
+        assertEquals(GoogleCredentials.NOT_CONFIGURED, authErrorMessage(IllegalStateException(GoogleCredentials.NOT_CONFIGURED)))
+        assertTrue(authErrorMessage(NoCredentialException()).contains("No Google account"))
+        assertEquals("Google sign-in failed. Try again.", authErrorMessage(GetCredentialUnknownException()))
     }
 }

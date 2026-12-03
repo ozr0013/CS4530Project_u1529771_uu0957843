@@ -1,6 +1,7 @@
 package com.cs4530.drawingapp.viewmodel
 
 import android.app.Application
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cs4530.drawingapp.data.repository.AuthRepository
@@ -59,7 +60,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         confirmPassword: String = password,
         action: suspend () -> CloudUser?
     ) {
-        if (_state.value.isLoading) return
         if (repository == null) {
             _state.update { it.copy(error = "Firebase is not configured for this build.") }
             return
@@ -68,6 +68,17 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(error = message) }
             return
         }
+        launchAuth(action)
+    }
+
+    /** [requestGoogleIdToken] comes from the screen because the account picker needs an Activity. */
+    fun signInWithGoogle(requestGoogleIdToken: suspend () -> String) {
+        val repo = repository ?: return
+        launchAuth { repo.signInWithGoogle(requestGoogleIdToken()) }
+    }
+
+    private fun launchAuth(action: suspend () -> CloudUser?) {
+        if (_state.value.isLoading) return
         _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
@@ -75,6 +86,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(isLoading = false, user = user ?: it.user) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: GetCredentialCancellationException) {
+                // User closed the account picker: not an error.
+                _state.update { it.copy(isLoading = false) }
             } catch (e: Exception) {
                 _state.update { it.copy(isLoading = false, error = authErrorMessage(e)) }
             }

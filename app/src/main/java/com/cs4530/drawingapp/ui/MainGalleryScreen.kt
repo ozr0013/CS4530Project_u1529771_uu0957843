@@ -86,7 +86,7 @@ fun MainGalleryScreen(
                         Column {
                             Text("My Drawings", fontWeight = FontWeight.Bold)
                             Text(
-                                user?.email ?: "Not signed in",
+                                user?.label ?: "Not signed in",
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -106,7 +106,12 @@ fun MainGalleryScreen(
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 if (user != null) {
                                     DropdownMenuItem(
-                                        text = { Text(user.email) },
+                                        text = {
+                                            Column {
+                                                user.displayName?.let { Text(it, fontWeight = FontWeight.Bold) }
+                                                Text(user.email)
+                                            }
+                                        },
                                         onClick = {},
                                         enabled = false
                                     )

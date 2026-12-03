@@ -47,12 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cs4530.drawingapp.viewmodel.AuthUiState
 
-/** Email + password sign in / sign up. Shown at launch until a user is signed in. */
+/** Email + password or Google sign-in. Shown at launch until signed in. */
 @Composable
 fun AuthScreen(
     state: AuthUiState,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, confirm: String) -> Unit,
+    onGoogleSignIn: () -> Unit,
     onClearError: () -> Unit,
     onContinueOffline: () -> Unit
 ) {
@@ -182,6 +183,14 @@ fun AuthScreen(
                     } else {
                         Text(if (isSignUp) "Sign up" else "Sign in")
                     }
+                }
+                // Covers sign-up too: Google creates the account on first sign-in.
+                OutlinedButton(
+                    onClick = onGoogleSignIn,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Continue with Google")
                 }
                 TextButton(
                     onClick = { isSignUp = !isSignUp; onClearError() },

@@ -1,5 +1,7 @@
 package com.cs4530.drawingapp.viewmodel
 
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.cs4530.drawingapp.data.remote.ImageServerException
 import com.cs4530.drawingapp.data.repository.OfflineWriteQueuedException
 import com.google.firebase.FirebaseNetworkException
@@ -18,6 +20,8 @@ private const val NO_CONNECTION = "No internet connection. Check your network an
 fun authErrorMessage(e: Throwable): String = when (e) {
     is FirebaseAuthWeakPasswordException -> "That password is too weak. Use at least 6 characters."
     is FirebaseAuthUserCollisionException -> "An account with that email already exists. Try signing in."
+    is NoCredentialException -> "No Google account on this device. Add one in Settings, then try again."
+    is GetCredentialException -> "Google sign-in failed. Try again."
     is FirebaseAuthInvalidUserException -> "No account found for that email."
     is FirebaseAuthInvalidCredentialsException -> "Incorrect email or password."
     is FirebaseTooManyRequestsException -> "Too many attempts. Wait a moment and try again."

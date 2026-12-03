@@ -104,7 +104,7 @@ fun CloudGalleryScreen(
                         Column {
                             Text("Cloud Gallery", fontWeight = FontWeight.Bold)
                             state.user?.let {
-                                Text(it.email, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(it.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     },

@@ -1,6 +1,7 @@
 package com.cs4530.drawingapp.data
 
 import com.cs4530.drawingapp.model.CloudDrawing
+import com.cs4530.drawingapp.model.CloudUser
 import com.cs4530.drawingapp.model.SharedDrawing
 import com.cs4530.drawingapp.model.isValidEmail
 import com.cs4530.drawingapp.model.normalizeEmail
@@ -133,5 +134,12 @@ class CloudModelsTest {
             validateShareRecipient("Friend@Example.com", owner, listOf("friend@example.com"))
         )
         assertNull(validateShareRecipient("friend@example.com", owner, listOf("other@example.com")))
+    }
+
+    @Test
+    fun userLabelPrefersDisplayNameAndFallsBackToEmail() {
+        assertEquals("Ada Lovelace", CloudUser("u", "ada@example.com", "Ada Lovelace").label)
+        assertEquals("ada@example.com", CloudUser("u", "ada@example.com").label)
+        assertEquals("ada@example.com", CloudUser("u", "ada@example.com", "  ").label)
     }
 }

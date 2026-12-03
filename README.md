@@ -271,6 +271,17 @@ Users sign in with email + password, every save is backed up to the cloud, drawi
 4. *Firestore Database*: create a database, then paste `firebase/firestore.rules` into the **Rules** tab and publish.
 5. Do **not** enable Firebase Storage or upgrade to Blaze. Images go to the Ktor server instead.
 
+### Google Sign-In (optional)
+
+The sign-in screen also has **Continue with Google** (Credential Manager + Firebase Auth). To turn it on:
+
+1. *Authentication → Sign-in method*: enable **Google** and pick a support email.
+2. Get your debug signing key's SHA-1: `./gradlew :app:signingReport` (look under `Variant: debug`). Each teammate's machine has its own debug key.
+3. *Project settings → Your apps → Android app*: **Add fingerprint** and paste the SHA-1.
+4. Download `google-services.json` again and replace `app/google-services.json`. The new file contains the web client id the app needs; with the old one, the button says Google sign-in isn't set up.
+
+The emulator needs a Google Play system image with a Google account added in Settings. Google users see their display name in the top bar instead of their email; sharing still uses the email.
+
 ## Running the image server
 
 ```
@@ -306,7 +317,8 @@ Emails are stored lowercased. The security rules let a user read and change only
 
 | Layer | Class | Responsibility |
 | --- | --- | --- |
-| Repository | `AuthRepository` | Firebase Auth sign up / sign in / sign out; current user as a `Flow` |
+| Repository | `AuthRepository` | Firebase Auth sign up / sign in (email or Google) / sign out; current user as a `Flow` |
+| Remote | `GoogleCredentials` | Credential Manager "Sign in with Google" sheet; returns the Google ID token |
 | Repository | `CloudRepository` | Image uploads/downloads with progress; Firestore writes (batched); live lists as `Flow`s from snapshot listeners |
 | Remote | `ImageServerClient` | OkHttp client for the Ktor server's `/images` routes, with upload progress |
 | Repository | `DrawingRepository` | Room + local files; now also saves a PNG preview and the background image, and remembers each drawing's cloud backup (Room v2 migration) |
@@ -318,7 +330,7 @@ All Firebase calls are `suspend` functions or `Flow`s (`kotlinx-coroutines-play-
 
 ## How it behaves
 
-* **Auth**: launch goes to sign in / sign up unless already signed in. The signed-in email is shown in the gallery top bar and account menu; sign out is in that menu. "Continue without an account" keeps local-only use.
+* **Auth**: launch goes to sign in / sign up (email + password, or Google) unless already signed in. The signed-in email is shown in the gallery top bar and account menu; sign out is in that menu. "Continue without an account" keeps local-only use.
 * **Backup and sync**: saving a drawing while signed in uploads it automatically (progress bar + toast). Local cards show a cloud-done icon once backed up, or an upload button for older drawings. Signing in on another device lists the same drawings under **My Cloud**.
 * **Sharing**: share button on a **My Cloud** card, enter the recipient's email. The recipient sees it under **Shared with Me** in real time. Unshare from **Shared by Me** or from the share dialog; it disappears from the recipient's list. Re-saving a shared drawing updates the image the recipient sees.
 * **Feedback and errors**: progress bar with percentage for uploads; toasts for results; offline banner when only cached data is available; a clear message if the image server isn't running; and queued Firestore writes say they'll sync later.

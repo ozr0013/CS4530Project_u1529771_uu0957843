@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.cs4530.drawingapp.data.remote.GoogleCredentials
 import com.cs4530.drawingapp.viewmodel.AuthViewModel
 import com.cs4530.drawingapp.viewmodel.CloudViewModel
 import com.cs4530.drawingapp.viewmodel.DrawingViewModel
@@ -53,6 +54,8 @@ fun AppNavigation(
         }
 
         composable("auth") {
+            // The Activity, not appContext: the account picker opens over it.
+            val context = LocalContext.current
             val goToGallery = {
                 navController.navigate("gallery") {
                     popUpTo("auth") { inclusive = true }
@@ -65,6 +68,9 @@ fun AppNavigation(
                 state = authState,
                 onSignIn = authViewModel::signIn,
                 onSignUp = authViewModel::signUp,
+                onGoogleSignIn = {
+                    authViewModel.signInWithGoogle { GoogleCredentials.requestIdToken(context) }
+                },
                 onClearError = authViewModel::clearError,
                 onContinueOffline = goToGallery
             )

@@ -1,7 +1,10 @@
 package com.cs4530.drawingapp.model
 
 /** The signed-in Firebase user, reduced to what the app needs. */
-data class CloudUser(val uid: String, val email: String)
+data class CloudUser(val uid: String, val email: String, val displayName: String? = null) {
+    /** Display name if set, else email. */
+    val label: String get() = displayName?.takeIf { it.isNotBlank() } ?: email
+}
 
 /** A drawing the user backed up: a document in `user_drawings`, image in Firebase Storage. */
 data class CloudDrawing(
