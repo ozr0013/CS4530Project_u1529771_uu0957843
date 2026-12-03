@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.cs4530.drawingapp.model.CloudDrawing
 import com.cs4530.drawingapp.model.SharedDrawing
+import com.cs4530.drawingapp.model.matchesSearch
 import com.cs4530.drawingapp.viewmodel.CloudUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -95,6 +97,13 @@ fun CloudGalleryScreen(
     var sharingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<CloudDrawing?>(null) }
     var pendingUnshare by remember { mutableStateOf<SharedDrawing?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+
+    // In the shared tabs, the other person's email is searchable too.
+    val mine = state.myDrawings.filter { matchesSearch(query, it.title) }
+    val byMe = state.sharedByMe.filter { matchesSearch(query, it.title, it.receiverEmail) }
+    val withMe = state.sharedWithMe.filter { matchesSearch(query, it.title, it.senderEmail) }
+    val noMatch = "No drawings match “${query.trim()}”."
 
     Scaffold(
         topBar = {
@@ -122,9 +131,9 @@ fun CloudGalleryScreen(
                 PrimaryTabRow(selectedTabIndex = tab.ordinal) {
                     CloudTab.entries.forEach { t ->
                         val count = when (t) {
-                            CloudTab.MINE -> state.myDrawings.size
-                            CloudTab.SHARED_BY_ME -> state.sharedByMe.size
-                            CloudTab.SHARED_WITH_ME -> state.sharedWithMe.size
+                            CloudTab.MINE -> mine.size
+                            CloudTab.SHARED_BY_ME -> byMe.size
+                            CloudTab.SHARED_WITH_ME -> withMe.size
                         }
                         Tab(
                             selected = tab == t,
@@ -151,6 +160,9 @@ fun CloudGalleryScreen(
             if (state.isOffline) {
                 Banner(Icons.Default.CloudOff, "You're offline. Showing the last synced copy.")
             }
+            if (state.user != null && !state.isLoading) {
+                SearchField(query, onQueryChange = { query = it })
+            }
             when {
                 state.user == null -> CenteredMessage("Sign in to see your cloud drawings.")
                 state.loadError != null && state.myDrawings.isEmpty() && state.sharedWithMe.isEmpty() ->
@@ -160,9 +172,10 @@ fun CloudGalleryScreen(
                 }
                 else -> when (tab) {
                     CloudTab.MINE -> ImageGrid(
-                        items = state.myDrawings,
+                        items = mine,
                         key = { it.id },
-                        empty = "Nothing backed up yet. Save a drawing while signed in and it's uploaded automatically."
+                        empty = if (query.isNotBlank()) noMatch
+                            else "Nothing is backed up yet. Save a drawing while signed in and it's uploaded automatically."
                     ) { drawing ->
                         CloudImageCard(
                             title = drawing.title,
@@ -181,9 +194,10 @@ fun CloudGalleryScreen(
                         }
                     }
                     CloudTab.SHARED_BY_ME -> ImageGrid(
-                        items = state.sharedByMe,
+                        items = byMe,
                         key = { it.id },
-                        empty = "You haven't shared anything yet. Use the share button on a drawing in My Cloud."
+                        empty = if (query.isNotBlank()) noMatch
+                            else "You haven't shared anything yet. Use the share button on a drawing in My Cloud."
                     ) { share ->
                         CloudImageCard(
                             title = share.title,
@@ -199,9 +213,9 @@ fun CloudGalleryScreen(
                         }
                     }
                     CloudTab.SHARED_WITH_ME -> ImageGrid(
-                        items = state.sharedWithMe,
+                        items = withMe,
                         key = { it.id },
-                        empty = "Nobody has shared a drawing with you yet."
+                        empty = if (query.isNotBlank()) noMatch else "Nobody has shared a drawing with you yet."
                     ) { share ->
                         CloudImageCard(
                             title = share.title,
@@ -270,6 +284,28 @@ fun CloudOperationBar(state: CloudUiState) {
             }
         }
     }
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text("Search by title or email") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+    )
 }
 
 @Composable

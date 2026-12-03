@@ -4,6 +4,7 @@ import com.cs4530.drawingapp.model.CloudDrawing
 import com.cs4530.drawingapp.model.CloudUser
 import com.cs4530.drawingapp.model.SharedDrawing
 import com.cs4530.drawingapp.model.isValidEmail
+import com.cs4530.drawingapp.model.matchesSearch
 import com.cs4530.drawingapp.model.normalizeEmail
 import com.cs4530.drawingapp.model.validateCredentials
 import com.cs4530.drawingapp.model.validateShareRecipient
@@ -142,4 +143,15 @@ class CloudModelsTest {
         assertEquals("ada@example.com", CloudUser("u", "ada@example.com").label)
         assertEquals("ada@example.com", CloudUser("u", "ada@example.com", "  ").label)
     }
+
+    @Test
+    fun searchMatchesAnyFieldIgnoringCaseAndSpaces() {
+        assertTrue(matchesSearch("", "Sunset"))
+        assertTrue(matchesSearch("  ", "Sunset"))
+        assertTrue(matchesSearch("sun", "Sunset"))
+        assertTrue(matchesSearch(" SET ", "Sunset"))
+        assertTrue(matchesSearch("omar", "Sunset", "omar@example.com"))
+        assertFalse(matchesSearch("moon", "Sunset", "omar@example.com"))
+    }
+
 }

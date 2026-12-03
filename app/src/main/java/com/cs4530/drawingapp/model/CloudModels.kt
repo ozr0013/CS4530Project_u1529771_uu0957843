@@ -118,6 +118,10 @@ data class SharedDrawing(
     }
 }
 
+/** True if [query] is blank or appears in any of [fields], ignoring case. */
+fun matchesSearch(query: String, vararg fields: String): Boolean =
+    query.isBlank() || fields.any { it.contains(query.trim(), ignoreCase = true) }
+
 /** Emails are compared lowercased everywhere (client queries and security rules). */
 fun normalizeEmail(email: String): String = email.trim().lowercase()
 
