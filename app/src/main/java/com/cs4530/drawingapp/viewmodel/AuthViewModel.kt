@@ -1,10 +1,10 @@
 package com.cs4530.drawingapp.viewmodel
 
-import android.app.Application
+import android.content.Context
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cs4530.drawingapp.data.repository.AuthRepository
+import com.cs4530.drawingapp.data.repository.AuthService
 import com.cs4530.drawingapp.data.repository.FirebaseServices
 import com.cs4530.drawingapp.model.CloudUser
 import com.cs4530.drawingapp.model.isValidEmail
@@ -25,10 +25,8 @@ data class AuthUiState(
     val firebaseConfigured: Boolean = true
 )
 
-class AuthViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository: AuthRepository? =
-        if (FirebaseServices.isConfigured(application)) FirebaseServices.authRepository else null
+/** [repository] is null when the build has no Firebase config (no google-services.json). */
+class AuthViewModel(private val repository: AuthService?) : ViewModel() {
 
     private val _state = MutableStateFlow(
         AuthUiState(user = repository?.currentUserNow(), firebaseConfigured = repository != null)
@@ -110,5 +108,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(isLoading = false, error = authErrorMessage(e)) }
             }
         }
+    }
+
+    companion object {
+        /** The app's real instance: Firebase sign-in if this build has Firebase config, else none. */
+        fun create(context: Context) =
+            AuthViewModel(if (FirebaseServices.isConfigured(context)) FirebaseServices.authRepository else null)
     }
 }

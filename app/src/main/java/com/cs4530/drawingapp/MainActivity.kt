@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
             DrawingAppTheme {
                 // Activity-scoped, so an upload started from the canvas keeps running after navigating back.
                 val viewModel: DrawingViewModel = viewModel()
-                val authViewModel: AuthViewModel = viewModel()
+                val authViewModel: AuthViewModel = viewModel { AuthViewModel.create(applicationContext) }
                 val cloudViewModel: CloudViewModel = viewModel()
                 AppNavigation(viewModel = viewModel, authViewModel = authViewModel, cloudViewModel = cloudViewModel)
             }

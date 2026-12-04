@@ -10,33 +10,44 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-/** Email + password and Google sign-in through Firebase Authentication. */
-class AuthRepository(private val auth: FirebaseAuth) {
-
+/** What [com.cs4530.drawingapp.viewmodel.AuthViewModel] needs from sign-in, so tests can pass a fake. */
+interface AuthService {
     /** Emits the current user immediately, then again on every sign-in or sign-out. */
-    val currentUser: Flow<CloudUser?> = callbackFlow {
+    val currentUser: Flow<CloudUser?>
+    fun currentUserNow(): CloudUser?
+    suspend fun signIn(email: String, password: String): CloudUser?
+    suspend fun signUp(email: String, password: String): CloudUser?
+    suspend fun signInWithGoogle(googleIdToken: String): CloudUser?
+    suspend fun sendPasswordReset(email: String)
+    fun signOut()
+}
+
+/** Email + password and Google sign-in through Firebase Authentication. */
+class AuthRepository(private val auth: FirebaseAuth) : AuthService {
+
+    override val currentUser: Flow<CloudUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.toCloudUser()) }
         auth.addAuthStateListener(listener)
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    fun currentUserNow(): CloudUser? = auth.currentUser?.toCloudUser()
+    override fun currentUserNow(): CloudUser? = auth.currentUser?.toCloudUser()
 
-    suspend fun signIn(email: String, password: String): CloudUser? =
+    override suspend fun signIn(email: String, password: String): CloudUser? =
         auth.signInWithEmailAndPassword(email.trim(), password).await().user?.toCloudUser()
 
-    suspend fun signUp(email: String, password: String): CloudUser? =
+    override suspend fun signUp(email: String, password: String): CloudUser? =
         auth.createUserWithEmailAndPassword(email.trim(), password).await().user?.toCloudUser()
 
     /** Trades a Google ID token for a Firebase session. */
-    suspend fun signInWithGoogle(googleIdToken: String): CloudUser? =
+    override suspend fun signInWithGoogle(googleIdToken: String): CloudUser? =
         auth.signInWithCredential(GoogleAuthProvider.getCredential(googleIdToken, null)).await().user?.toCloudUser()
 
-    suspend fun sendPasswordReset(email: String) {
+    override suspend fun sendPasswordReset(email: String) {
         auth.sendPasswordResetEmail(email.trim()).await()
     }
 
-    fun signOut() = auth.signOut()
+    override fun signOut() = auth.signOut()
 
     /** A short-lived token proving who the user is, sent to the image server. */
     suspend fun idToken(): String =
