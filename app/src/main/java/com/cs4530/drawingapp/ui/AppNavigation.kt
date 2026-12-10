@@ -37,7 +37,7 @@ fun AppNavigation(
 
     // Upload / share / download results, shown as toasts on whatever screen is open.
     LaunchedEffect(Unit) {
-        cloudViewModel.messages.collect { Toast.makeText(appContext, it, Toast.LENGTH_SHORT).show() }
+        cloudViewModel.messages.collect { Toast.makeText(appContext, it, Toast.LENGTH_LONG).show() }
     }
 
     NavHost(

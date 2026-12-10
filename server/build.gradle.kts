@@ -9,6 +9,8 @@ version = "1.0.0-SNAPSHOT"
 
 application {
     mainClass = "io.ktor.server.netty.EngineMain"
+    // Prefer IPv4: on some networks Java's IPv6 attempts to Google stall, which hangs sign-in checks.
+    applicationDefaultJvmArgs = listOf("-Djava.net.preferIPv4Stack=true")
 }
 
 kotlin {
