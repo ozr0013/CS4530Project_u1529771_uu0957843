@@ -1,5 +1,24 @@
 package com.cs4530.drawingapp.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -38,6 +57,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.cs4530.drawingapp.ui.theme.BrandGradient
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,34 +90,45 @@ fun AuthScreen(
         if (isSignUp) onSignUp(email, password, confirm) else onSignIn(email, password)
     }
 
-    Scaffold { innerPadding ->
-        Box(
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { _ ->
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            AuthHero()
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 440.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .offset(y = (-56).dp),
+                shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    Icons.Default.Cloud,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp)
-                )
-                Text(
-                    if (isSignUp) "Create your account" else "Welcome back",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                AnimatedContent(
+                    targetState = isSignUp,
+                    transitionSpec = { (fadeIn() + slideInVertically { it / 3 }) togetherWith fadeOut() },
+                    label = "authTitle"
+                ) { signingUp ->
+                    Text(
+                        if (signingUp) "Create your account" else "Welcome back",
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                }
                 Text(
                     "Sign in to back up your drawings and share them with friends.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -122,6 +155,7 @@ fun AuthScreen(
                     singleLine = true,
                     enabled = !state.isLoading,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -145,6 +179,7 @@ fun AuthScreen(
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     supportingText = if (isSignUp) ({ Text("At least 6 characters") }) else null,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (isSignUp) {
@@ -157,6 +192,7 @@ fun AuthScreen(
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -191,7 +227,8 @@ fun AuthScreen(
                 Button(
                     onClick = submit,
                     enabled = !state.isLoading,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
                     if (state.isLoading) {
                         CircularProgressIndicator(
@@ -207,7 +244,8 @@ fun AuthScreen(
                 OutlinedButton(
                     onClick = onGoogleSignIn,
                     enabled = !state.isLoading,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
                     Text("Continue with Google")
                 }
@@ -217,14 +255,80 @@ fun AuthScreen(
                 ) {
                     Text(if (isSignUp) "Already have an account? Sign in" else "New here? Create an account")
                 }
-                OutlinedButton(
+                TextButton(
                     onClick = onContinueOffline,
                     enabled = !state.isLoading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Continue without an account")
+                    Text(
+                        "Continue without an account",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
+            }
+            Spacer(Modifier.navigationBarsPadding())
+        }
+    }
+}
+
+/** Living-gradient hero with the app mark, drawn under the status bar. */
+@Composable
+private fun AuthHero() {
+    val transition = rememberInfiniteTransition(label = "hero")
+    val bob by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = -8f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bob"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(330.dp)
+            .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
+            .background(rememberLivingGradient()),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .offset(x = 140.dp, y = (-110).dp)
+                .size(220.dp)
+                .background(Color.White.copy(alpha = 0.10f), CircleShape)
+        )
+        Box(
+            Modifier
+                .offset(x = (-150).dp, y = 60.dp)
+                .size(160.dp)
+                .background(Color.White.copy(alpha = 0.07f), CircleShape)
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(bottom = 40.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { translationY = bob.dp.toPx() }
+                    .size(88.dp)
+                    .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(28.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Brush,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(46.dp)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Drawing App", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Sketch. Analyze. Share.",
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.titleMedium
+            )
         }
     }
 }

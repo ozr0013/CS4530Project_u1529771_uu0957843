@@ -87,7 +87,7 @@ class ImageServerClient(
         private const val CHUNK = 16 * 1024L
 
         private fun defaultClient() = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .build()

@@ -144,6 +144,8 @@ class FirebaseTokenVerifier(private val projectId: String) : TokenVerifier {
     )
         .cached(10, 6, TimeUnit.HOURS)
         .rateLimited(10, 1, TimeUnit.MINUTES)
+        // Without these the key download can hang forever and every upload times out on the phone.
+        .timeouts(5_000, 5_000)
         .build()
 
     override fun uidFor(token: String): String? = try {
@@ -161,6 +163,7 @@ class FirebaseTokenVerifier(private val projectId: String) : TokenVerifier {
         null
     } catch (e: Exception) {
         // Unknown key id, or Google's key endpoint unreachable: treat as not signed in.
+        println("Token check failed: ${e.javaClass.simpleName}: ${e.message}")
         null
     }
 }
