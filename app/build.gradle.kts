@@ -11,8 +11,8 @@ val visionApiKey: String = localProperties.getProperty("VISION_API_KEY")
     ?: ""
 
 // Phase 4 images go to the class Ktor server in server/ (free) instead of Firebase Storage (paid).
-// 10.0.2.2 is the host computer as seen from the Android emulator. For a real phone, set
-// IMAGE_SERVER_URL=http://<your computer's LAN IP>:8080 in local.properties.
+// 10.0.2.2 is the host computer as seen from the Android emulator. For a USB-connected phone, set
+// IMAGE_SERVER_URL=http://localhost:8080 in local.properties; the build forwards it over USB (below).
 val imageServerUrl: String = localProperties.getProperty("IMAGE_SERVER_URL")
     ?: (project.findProperty("IMAGE_SERVER_URL") as String?)
     ?: "http://10.0.2.2:8080"
@@ -105,3 +105,23 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+
+// Forwards port 8080 on every USB-connected device to this computer's image server, so a phone can
+// use http://localhost:8080 on any network. Best effort: does nothing if no device is connected.
+val adbReverseImageServer by tasks.registering {
+    val adb = androidComponents.sdkComponents.adb
+    doLast {
+        val adbPath = adb.get().asFile.absolutePath
+        fun run(vararg args: String): String = try {
+            val process = ProcessBuilder(adbPath, *args).redirectErrorStream(true).start()
+            process.inputStream.bufferedReader().readText().also { process.waitFor() }
+        } catch (e: Exception) {
+            ""
+        }
+        run("devices").lines().drop(1)
+            .filter { it.endsWith("\tdevice") }
+            .map { it.substringBefore('\t') }
+            .forEach { serial -> run("-s", serial, "reverse", "tcp:8080", "tcp:8080") }
+    }
+}
+tasks.named("preBuild") { dependsOn(adbReverseImageServer) }
