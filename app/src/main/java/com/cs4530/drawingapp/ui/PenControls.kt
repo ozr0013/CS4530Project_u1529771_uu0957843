@@ -63,13 +63,14 @@ fun PenControls(
         modifier = modifier
             .fillMaxWidth()
             .padding(8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = RoundedCornerShape(12.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -79,16 +80,18 @@ fun PenControls(
             ) {
                 penColors.forEach { color ->
                     val selected = color == pen.color
+                    // Selected swatch gets a ring with a gap, like a real color picker.
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .background(color, CircleShape)
+                            .size(38.dp)
                             .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline,
+                                width = if (selected) 2.5.dp else 0.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                                 shape = CircleShape
                             )
+                            .padding(4.dp)
+                            .background(color, CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                             .clickable { onColorChange(color) }
                     )
                 }
@@ -101,7 +104,8 @@ fun PenControls(
                 Text(
                     "Size ${pen.size.toInt()}",
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Slider(
                     value = pen.size,
@@ -131,7 +135,7 @@ private fun PenShapeDropdown(
     Box {
         OutlinedCard(
             modifier = Modifier.clickable { expanded = true },
-            shape = RoundedCornerShape(8.dp)
+            shape = RoundedCornerShape(12.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

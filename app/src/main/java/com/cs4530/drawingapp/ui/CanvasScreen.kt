@@ -4,7 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
@@ -23,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +39,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import com.cs4530.drawingapp.ui.theme.BrandGradient
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,7 +92,9 @@ fun CanvasScreen(
                         value = title,
                         onValueChange = onTitleChange,
                         singleLine = true,
-                        placeholder = { Text("Drawing Title") },
+                        placeholder = { Text("Untitled drawing") },
+                        textStyle = MaterialTheme.typography.titleMedium,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(0.7f)
                     )
                 },
@@ -97,11 +104,18 @@ fun CanvasScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onAnalyze, enabled = !state.isAnalyzing) {
+                    IconButton(
+                        onClick = onAnalyze,
+                        enabled = !state.isAnalyzing,
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .clip(CircleShape)
+                            .background(BrandGradient)
+                    ) {
                         Icon(
-                            Icons.Default.Analytics,
+                            Icons.Default.AutoAwesome,
                             contentDescription = "Analyze with AI Vision",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = Color.White
                         )
                     }
                     IconButton(onClick = {
@@ -122,17 +136,15 @@ fun CanvasScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
-                    IconButton(onClick = onSave) {
+                    FilledIconButton(onClick = onSave) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = "Save Drawing",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
+                            contentDescription = "Save Drawing"
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         }
@@ -175,21 +187,7 @@ fun CanvasScreen(
     }
 
     if (state.isAnalyzing) {
-        Dialog(onDismissRequest = {}) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Row(
-                    modifier = Modifier.padding(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CircularProgressIndicator()
-                    Text("Analyzing image with AI Vision...")
-                }
-            }
-        }
+        AiAnalyzingDialog()
     }
 
     if (state.analysisError != null) {

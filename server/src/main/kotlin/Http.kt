@@ -6,8 +6,16 @@ import io.ktor.server.plugins.cors.routing.*
 import io.ktor.server.response.*
 import io.ktor.server.plugins.defaultheaders.*
 import io.ktor.server.plugins.hsts.*
+import io.ktor.server.plugins.calllogging.*
+import io.ktor.server.request.*
+import org.slf4j.event.Level
 
 fun Application.configureHttp() {
+    // Prints one line per request (method, path, status) so you can see the app talking to the server.
+    install(CallLogging) {
+        level = Level.INFO
+        format { call -> "${call.request.httpMethod.value} ${call.request.path()} -> ${call.response.status()}" }
+    }
     install(CORS) {
         allowMethod(HttpMethod.Options)
         allowMethod(HttpMethod.Put)

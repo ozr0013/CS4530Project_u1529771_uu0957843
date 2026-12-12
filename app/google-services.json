@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "489609071160",
+    "project_id": "cs4530-drawingapp-2bb0d",
+    "storage_bucket": "cs4530-drawingapp-2bb0d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489609071160:android:b8f51a3b6267d847bf74cd",
+        "android_client_info": {
+          "package_name": "com.cs4530.drawingapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "489609071160-8gnv7ou3b7kgi5nv3h0rndkvbk3pvv1f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cs4530.drawingapp",
+            "certificate_hash": "fbe8160aea48043cd120d9fa93aca5d9f69af3b1"
+          }
+        },
+        {
+          "client_id": "489609071160-14t5ic6ibf9jgmqucsn3bg2bg1t9r6a1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADkICKcAa9qW0DcQZri4ZfeOQ65D3TpLk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "489609071160-14t5ic6ibf9jgmqucsn3bg2bg1t9r6a1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
